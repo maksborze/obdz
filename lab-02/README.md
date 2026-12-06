@@ -1,26 +1,27 @@
 # Лабораторна робота №2. Наповнення бази даних і запити мовою SQL
 
-Виконавець: прізвище та імʼя, група.
+Виконавець: Борзенков Максим СТСА-25-1.
 
-Предметна область: назва.
+Предметна область: Графіті шоп.
 
-<!--
-Шаблон звіту. Скопіювати як lab-02/README.md і заповнити всі розділи.
-Вимоги до кожного розділу - у методичних вказівках до роботи №2.
-Коментарі-підказки на кшталт цього перед здачею можна видалити.
--->
 
 ## 1. Ключі для повторного завантаження
 
-<!-- Для кожної таблиці - обмеження, яке не пускає повторний рядок. Для таблиці із сурогатним ключем - UNIQUE на потенційному ключі. -->
-
 | Таблиця | Обмеження | Стовпці ON CONFLICT |
 |---|---|---|
-| `table_name` | `table_name_pkey` / `..._key` | `(column_name)` |
+| `brands` | `brands_brand_name_key` | `(brand_name)` |
+| `categories` | `categories_category_name_key` | `(category_name)` |
+| `suppliers` | `suppliers_supplier_name_key` | `(supplier_name)` |
+| `customers` | `customers_email_key` | `(email)` |
+| `products` | `products_article_key` | `(article)` |
+| `supplies` | `supplies_supplier_id_supply_date_key` | `(supplier_id, supply_date)` |
+| `orders` | `orders_customer_id_ordered_at_key` | `(customer_id, ordered_at)` |
+| `supply_items` | `supply_items_supply_id_product_id_key` | `(supply_id, product_id)` |
+| `order_items` | `order_items_order_id_product_id_key` | `(order_id, product_id)` |
 
-Зміна схеми: не потрібна / міграція [migrations/002_....up.sql](migrations/002_....up.sql), [migrations/002_....down.sql](migrations/002_....down.sql).
+Зміна схеми: міграції [migrations/002_add_natural_keys.up.sql](migrations/002_add_natural_keys.up.sql), [migrations/002_add_natural_keys.down.sql](migrations/002_add_natural_keys.down.sql) (унікальні обмеження на потенційних ключах) і [migrations/003_add_nullable_columns.up.sql](migrations/003_add_nullable_columns.up.sql), [migrations/003_add_nullable_columns.down.sql](migrations/003_add_nullable_columns.down.sql) (необовʼязкові стовпці `customers.phone` і `orders.shipped_at`).
 
-Цикл up - down - up для міграції: результат скрипта перевірки схеми після кожного кроку.
+Цикл up - down - up для міграцій: результат скрипта перевірки схеми після кожного кроку.
 
 ## 2. Скрипт наповнення
 
@@ -29,25 +30,34 @@
 Результат скрипта підрахунку рядків після першого запуску:
 
 ```text
-вставити результат разом із заголовками стовпців
+"table_name"	"row_count"
+"brands"	4
+"categories"	4
+"customers"	6
+"order_items"	12
+"orders"	8
+"products"	10
+"suppliers"	3
+"supplies"	4
+"supply_items"	10
 ```
 
 Рядки, додані для вимог до даних:
 
-- NULL у стовпці без NOT NULL: таблиця, стовпець, які рядки.
-- Рядок, на який не посилається жоден рядок іншої таблиці: ...
-- Останній день місяця пізніше за 00:00 (якщо є стовпець типу timestamp): ...
+- NULL у стовпці без NOT NULL: `customers.phone` - NULL у клієнтів Ірини Мельник, Марії Бондар і Софії Гнатюк, значення в решти трьох; `orders.shipped_at` - NULL у замовлень зі статусами «оплачене», «скасоване» і «нове», значення в відправлених.
+- Рядки, на які не посилається жоден рядок іншої таблиці: бренд Ironlak (без товарів), постачальник «Арт Імпорт» (без поставок), клієнтка Софія Гнатюк (без замовлень).
+- Останній день місяця пізніше за 00:00: замовлення від 2026-10-31 18:10. Замовлення охоплюють жовтень і листопад 2026 року.
 
 ## 3. Ідемпотентність
 
 | Дія | Повідомлення СУБД | Кількість рядків у таблицях |
 |---|---|---|
-| перший запуск `seed-data.sql` | | як у розділі 2 |
-| другий запуск `seed-data.sql` | | |
-| команда INSERT для таблиці подій окремо | `INSERT 0 0` | |
-| та сама команда без ON CONFLICT | `ERROR: duplicate key value violates unique constraint ...` | |
+| перший запуск `seed-data.sql` | `Query returned successfully` | як у розділі 2 |
+| другий запуск `seed-data.sql` | `Query returned successfully` | без змін |
+| команда INSERT для таблиці подій окремо | `INSERT 0 0` | без змін |
+| та сама команда без ON CONFLICT | `ERROR: duplicate key value violates unique constraint "order_items_order_id_product_id_key"` | без змін |
 
-Обмеження, яке захистило кожну таблицю від дублікатів: ...
+Обмеження, яке захистило кожну таблицю від дублікатів: унікальність назви - для брендів, категорій і постачальників; унікальність email - для клієнтів; унікальність артикула - для товарів; унікальність пари «постачальник - дата» - для поставок; унікальність пари «клієнт - час замовлення» - для замовлень; унікальність пари «документ - товар» - для позицій поставки й позицій замовлення.
 
 ## 4. Запити з фільтрацією і сортуванням
 
