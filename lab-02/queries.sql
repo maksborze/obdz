@@ -68,3 +68,48 @@ WHERE phone NOT LIKE '+380 50%';
 SELECT customer_id, customer_name, phone
 FROM customers
 WHERE phone NOT LIKE '+380 50%' OR phone IS NULL;
+
+
+
+
+-- З'єднання 1. До якого бренду належить кожен товар?
+-- Рядків: 10. Кожен із 10 товарів має рівно одного бренду: brand_id у products NOT NULL
+-- і посилається (REFERENCES) на первинний ключ brands. Бренд Ironlak без товарів у результат не потрапляє.
+SELECT p.article, p.product_name, p.price, b.brand_name
+FROM products AS p
+JOIN brands AS b ON b.brand_id = p.brand_id
+ORDER BY p.article;
+
+
+-- З'єднання 2. Усі продані позиції з даними замовлення, клієнта, товару, бренду і категорії.
+-- Результат має ті самі стовпці, що й «погана» таблиця з розділу 5 звіту лабораторної 1.
+-- Рядків: 12, по одному на кожну позицію замовлення (order_items): усі зовнішні ключі
+-- NOT NULL і мають REFERENCES на первинні ключі, тому кожна позиція знаходить рівно одну пару в кожній таблиці.
+SELECT o.order_id,
+       o.ordered_at,
+       o.status,
+       c.customer_name,
+       c.email,
+       p.article,
+       p.product_name,
+       b.brand_name,
+       cat.category_name,
+       p.price,
+       oi.quantity,
+       oi.sale_price
+FROM order_items AS oi
+JOIN orders AS o ON o.order_id = oi.order_id
+JOIN customers AS c ON c.customer_id = o.customer_id
+JOIN products AS p ON p.product_id = oi.product_id
+JOIN brands AS b ON b.brand_id = p.brand_id
+JOIN categories AS cat ON cat.category_id = p.category_id
+ORDER BY o.order_id, p.article;
+
+
+-- З'єднання 3. Які бренди не мають жодного товару?
+-- Рядків: 1. Без WHERE ліве з'єднання дає 11 рядків: 10 товарів, кожен з одним брендом,
+-- і бренд Ironlak без пари; WHERE лишає лише рядок без пари.
+SELECT b.brand_id, b.brand_name
+FROM brands AS b
+LEFT JOIN products AS p ON p.brand_id = b.brand_id
+WHERE p.product_id IS NULL;

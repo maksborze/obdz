@@ -302,35 +302,50 @@ WHERE phone NOT LIKE '+380 50%' OR phone IS NULL;
 ### Зʼєднання 1. Внутрішнє зʼєднання двох таблиць
 
 ```sql
--- запит
+SELECT p.article, p.product_name, p.price, b.brand_name
+FROM products AS p
+JOIN brands AS b ON b.brand_id = p.brand_id
+ORDER BY p.article;
 ```
 
-Рядків: ... Чому саме стільки: ...
+Рядків: 10. Чому саме стільки: у таблиці `products` 10 рядків. Стовпець `brand_id` має NOT NULL, тому кожен товар посилається на бренд; REFERENCES гарантує, що такий бренд існує, а первинний ключ `brands` - що він один. Отже, кожен товар знаходить рівно одну пару. Бренд Ironlak не має товарів і в результат не входить.
 
 ### Зʼєднання 2. Таблиці «поганої» таблиці роботи №1
 
 ```sql
--- запит
+SELECT o.order_id, o.ordered_at, o.status, c.customer_name, c.email,
+       p.article, p.product_name, b.brand_name, cat.category_name,
+       p.price, oi.quantity, oi.sale_price
+FROM order_items AS oi
+JOIN orders AS o ON o.order_id = oi.order_id
+JOIN customers AS c ON c.customer_id = o.customer_id
+JOIN products AS p ON p.product_id = oi.product_id
+JOIN brands AS b ON b.brand_id = p.brand_id
+JOIN categories AS cat ON cat.category_id = p.category_id
+ORDER BY o.order_id, p.article;
 ```
 
-Рядків: ... Чому саме стільки: ...
+Рядків: 12. Чому саме стільки: у `order_items` 12 рядків. Усі зовнішні ключі (`order_id`, `product_id`, `customer_id`, `brand_id`, `category_id`) мають NOT NULL і REFERENCES на первинні ключі, тому кожна позиція замовлення знаходить рівно одну пару в кожній із п'яти таблиць, і рядки не губляться й не множаться.
 
 Логічний порядок виконання:
 
-1. FROM і JOIN: ...
-2. WHERE: ...
-3. SELECT: ...
-4. ORDER BY і LIMIT: ...
+1. FROM і JOIN: беруться 12 позицій замовлення; до кожної приєднуються замовлення, клієнт, товар, бренд і категорія. Рядків лишається 12.
+2. WHERE: умови немає, тому нічого не відкидається.
+3. SELECT: з утвореного широкого рядка вибираються 12 стовпців.
+4. ORDER BY і LIMIT: рядки сортуються за номером замовлення й артикулом; LIMIT не заданий, тому лишаються всі 12.
 
-Порівняння з «поганою» таблицею роботи №1: ...
+Порівняння з «поганою» таблицею роботи №1: стовпці збігаються (код замовлення, дата, статус, імʼя та email клієнта, артикул, назви товару, бренду й категорії, ціна, кількість і ціна продажу), а рядків по одному на кожну подію (позицію замовлення), як і в «поганій» таблиці. Різниця в тому, що тепер дані клієнта, товару, бренду й категорії зберігаються один раз, а в цьому запиті збираються з окремих таблиць.
 
 ### Зʼєднання 3. Рядки без пари
 
 ```sql
--- запит
+SELECT b.brand_id, b.brand_name
+FROM brands AS b
+LEFT JOIN products AS p ON p.brand_id = b.brand_id
+WHERE p.product_id IS NULL;
 ```
 
-Рядків: ... Чому саме стільки: ...
+Рядків: 1. Чому саме стільки: без WHERE ліве зʼєднання дає 11 рядків: 10 товарів, кожен з одним брендом, і бренд Ironlak без пари (у стовпцях товару в нього NULL). Умова `p.product_id IS NULL` лишає лише цей рядок, бо `product_id` - первинний ключ, який у справжнього товару не буває NULL.
 
 ## 6. Зміна і видалення даних
 
