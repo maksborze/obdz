@@ -353,15 +353,16 @@ WHERE p.product_id IS NULL;
 
 | Зміна | Рядків у SELECT | Повідомлення СУБД | Завершення |
 |---|---|---|---|
-| UPDATE: ... | | `UPDATE N` | COMMIT / ROLLBACK |
-| UPDATE: ... | | `UPDATE N` | COMMIT / ROLLBACK |
-| DELETE: ... | | `DELETE N` | COMMIT / ROLLBACK |
+| UPDATE: ціни товарів Montana дорожчих за 200 грн знижено на 10% | 4 | `UPDATE 4` | COMMIT |
+| UPDATE: клієнтці Ірині Мельник внесено номер телефону | 1 | `UPDATE 1` | COMMIT |
+| DELETE: видалено клієнтку Софію Гнатюк, яка не має замовлень | 1 | `DELETE 1` | COMMIT |
 
 ### Реакції на видалення
 
 | Звʼязок | Реакція | Що сталося з повʼязаними рядками | Повідомлення СУБД |
 |---|---|---|---|
-| таблиця - таблиця | RESTRICT / CASCADE / SET NULL | ... | ... |
+| brands - products | RESTRICT | видалення бренду Montana відхилено, товари лишилися на місці; транзакцію завершено ROLLBACK | `update or delete on table "brands" violates RESTRICT setting of foreign key constraint "products_brand_id_fkey" on table "products"` |
+| orders - order_items | CASCADE | після видалення замовлення від 2026-10-31 18:10 у `order_items` лишилося 10 рядків замість 12: дві його позиції видалено каскадом; ROLLBACK повернув усі 12 | `DELETE 1` |
 
 ## 7. Явні транзакції
 
