@@ -93,30 +93,31 @@ ORDER BY d.order_day;
 
 Файл генерації: [generate-data.sql](generate-data.sql)
 
-База заміру: `dbsa_big`. Рядків у таблиці подій після генерації: ...
+База заміру: `dbsa_big`. Рядків у таблиці подій `order_items` після генерації: 100000.
 
-Запит заміру:
+Запит заміру (50 позицій одного товару зі ста тисяч):
 
 ```sql
--- EXPLAIN ANALYZE ...
+EXPLAIN ANALYZE
+SELECT * FROM order_items WHERE product_id = 10042;
 ```
 
 | Показник | До індексу | Після індексу |
 |---|---|---|
-| рядок плану | `Seq Scan on ...` | `... Index Scan ... on ..._idx` |
-| рядків таблиці перевірено | `Rows Removed by Filter: ...` | ... |
-| `Execution Time`, мс (типове з трьох запусків) | ... | ... |
+| рядок плану | `Seq Scan on order_items` | `<рядок плану з order_items_product_id_idx>` |
+| рядків таблиці перевірено | `Rows Removed by Filter: <число>` | `<число або: рядків не відкидалось>` |
+| `Execution Time`, мс (типове з трьох запусків) | <мс> | <мс> |
 
-Міграція індексу: [migrations/003_....up.sql](migrations/003_....up.sql), [migrations/003_....down.sql](migrations/003_....down.sql). Цикл up - down - up: ...
+Міграція індексу: [migrations/004_add_order_items_product_id_index.up.sql](migrations/004_add_order_items_product_id_index.up.sql), [migrations/004_add_order_items_product_id_index.down.sql](migrations/004_add_order_items_product_id_index.down.sql). Цикл up - down - up: після `down` у плані лишається `Seq Scan`, назва індексу зникла; після повторного `up` назва індексу `order_items_product_id_idx` знову в плані. Міграцію також виконано в робочій базі `dbsa`.
 
-Ціна індексу: розмір таблиці ... , розмір індексу ... (скрипт [table-size.sql](table-size.sql)); друга складова ціни: ...
+Ціна індексу: розмір таблиці `order_items` - <розмір>, розмір індексу `order_items_product_id_idx` - <розмір> (скрипт [table-size.sql](table-size.sql)); друга складова ціни: кожна команда INSERT, UPDATE і DELETE має оновити всі індекси таблиці, тому вони виконуються повільніше.
 
 ### Запити, яким індекс не допоміг
 
 | Запит | Очікування | План | Чому |
 |---|---|---|---|
-| `... LIKE '%...'` | | | |
-| `... <> ...` | | | |
+| `... WHERE product_id::text LIKE '%42'` | індекс не допоможе | `<рядок плану: Seq Scan on order_items>` | шаблон починається з `%`, тому за ним не можна знайти початок діапазону у впорядкованому індексі; до того ж умова застосована до текстового запису числа, а не до самого стовпця |
+| `... WHERE product_id <> 10042` | індекс не допоможе | `<рядок плану: Seq Scan on order_items>` | умові відповідає майже кожен рядок (99 950 зі ста тисяч), тому послідовно читати таблицю дешевше, ніж обходити індекс |
 
 ## 4. Два навантаження
 
