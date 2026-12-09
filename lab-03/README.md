@@ -104,20 +104,20 @@ SELECT * FROM order_items WHERE product_id = 10042;
 
 | Показник | До індексу | Після індексу |
 |---|---|---|
-| рядок плану | `Seq Scan on order_items` | `<рядок плану з order_items_product_id_idx>` |
-| рядків таблиці перевірено | `Rows Removed by Filter: <число>` | `<число або: рядків не відкидалось>` |
-| `Execution Time`, мс (типове з трьох запусків) | <мс> | <мс> |
+| рядок плану | `Seq Scan on order_items` | `<Seq Scan on order_items  (cost=0.00..1887.00 rows=50 width=21) (actual time=0.019..4.014 rows=50.00 loops=1)>` |
+| рядків таблиці перевірено | `Rows Removed by Filter: <99950>` | `<число або: рядків не відкидалось>` |
+| `Execution Time`, мс (типове з трьох запусків) | <4.032> | <4.032> |
 
 Міграція індексу: [migrations/004_add_order_items_product_id_index.up.sql](migrations/004_add_order_items_product_id_index.up.sql), [migrations/004_add_order_items_product_id_index.down.sql](migrations/004_add_order_items_product_id_index.down.sql). Цикл up - down - up: після `down` у плані лишається `Seq Scan`, назва індексу зникла; після повторного `up` назва індексу `order_items_product_id_idx` знову в плані. Міграцію також виконано в робочій базі `dbsa`.
 
-Ціна індексу: розмір таблиці `order_items` - <розмір>, розмір індексу `order_items_product_id_idx` - <розмір> (скрипт [table-size.sql](table-size.sql)); друга складова ціни: кожна команда INSERT, UPDATE і DELETE має оновити всі індекси таблиці, тому вони виконуються повільніше.
+Ціна індексу: розмір таблиці `order_items` - <5096 kB>, розмір індексу `order_items_product_id_idx` - <712 kB> (скрипт [table-size.sql](table-size.sql)); друга складова ціни: кожна команда INSERT, UPDATE і DELETE має оновити всі індекси таблиці, тому вони виконуються повільніше.
 
 ### Запити, яким індекс не допоміг
 
 | Запит | Очікування | План | Чому |
 |---|---|---|---|
-| `... WHERE product_id::text LIKE '%42'` | індекс не допоможе | `<рядок плану: Seq Scan on order_items>` | шаблон починається з `%`, тому за ним не можна знайти початок діапазону у впорядкованому індексі; до того ж умова застосована до текстового запису числа, а не до самого стовпця |
-| `... WHERE product_id <> 10042` | індекс не допоможе | `<рядок плану: Seq Scan on order_items>` | умові відповідає майже кожен рядок (99 950 зі ста тисяч), тому послідовно читати таблицю дешевше, ніж обходити індекс |
+| `... WHERE product_id::text LIKE '%42'` | індекс не допоможе | `<Seq Scan on order_items  (cost=0.00..2387.00 rows=4000 width=21) (actual time=0.089..7.194 rows=1000.00 loops=1)>` | шаблон починається з `%`, тому за ним не можна знайти початок діапазону у впорядкованому індексі; до того ж умова застосована до текстового запису числа, а не до самого стовпця |
+| `... WHERE product_id <> 10042` | індекс не допоможе | `<Seq Scan on order_items  (cost=0.00..1887.00 rows=99950 width=21) (actual time=0.011..5.656 rows=99950.00 loops=1)>` | умові відповідає майже кожен рядок (99 950 зі ста тисяч), тому послідовно читати таблицю дешевше, ніж обходити індекс |
 
 ## 4. Два навантаження
 
