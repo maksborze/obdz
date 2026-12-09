@@ -28,34 +28,66 @@
 ### Запит 1. Ранжування
 
 ```sql
--- запит
+SELECT p.article,
+       sum(oi.quantity) AS units_sold,
+       rank() OVER (ORDER BY sum(oi.quantity) DESC) AS rank_place,
+       dense_rank() OVER (ORDER BY sum(oi.quantity) DESC) AS dense_place,
+       row_number() OVER (ORDER BY sum(oi.quantity) DESC, p.article) AS row_place
+FROM order_items AS oi
+JOIN products AS p ON p.product_id = oi.product_id
+GROUP BY p.product_id, p.article
+ORDER BY rank_place, p.article;
 ```
 
-Результат: ... Нічия: ... Місця за `rank`, `dense_rank` і `row_number`: ... Обрано функцію ... , бо ...
+Результат: 9 рядків (товар MTN-003 не продавався). Нічия: MOL-011 і MTN-001 (по 7 одиниць), MOL-012 і MTN-002 (по 2), LOP-A01 і MTN-A01 (по 1). Місця за `rank`: 1, 2, 2, 4, 5, 6, 6, 8, 8; за `dense_rank`: 1, 2, 2, 3, 4, 5, 5, 6, 6; за `row_number`: 1, 2, 3, 4, 5, 6, 7, 8, 9 (нічиї розрізнено за артикулом). Обрано функцію `rank`, бо для рейтингу товарів нічия має ділити місце, а наступне після неї місце пропускається (товари з рівним результатом не мають різних місць, як у `row_number`; чесніше за `dense_rank`, який не показує, скільки товарів стоїть вище).
 
 ### Запит 2. Накопичувальний підсумок
 
 ```sql
--- запит
+SELECT d.order_day,
+       d.revenue_sum,
+       sum(d.revenue_sum) OVER (ORDER BY d.order_day) AS running_total
+FROM (SELECT CAST(o.ordered_at AS date) AS order_day,
+             sum(oi.quantity * oi.sale_price) AS revenue_sum
+      FROM orders AS o
+      JOIN order_items AS oi ON oi.order_id = o.order_id
+      WHERE o.ordered_at >= '2026-11-01' AND o.ordered_at < '2026-12-01'
+        AND o.status <> 'скасоване'
+      GROUP BY CAST(o.ordered_at AS date)) AS d
+ORDER BY d.order_day;
 ```
 
-Результат: ...
+Результат: 4 рядки - виручка за день 1530, 150, 120, 570; накопичувальний підсумок 1530, 1680, 1800, 2370 (2, 15, 20 і 28 листопада). Скасоване замовлення 8 листопада в підсумок не входить.
 
 ### Запит 3. Ковзне середнє
 
 ```sql
--- запит
+SELECT d.order_day,
+       d.revenue_sum,
+       round(avg(d.revenue_sum) OVER (ORDER BY d.order_day
+                                      ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg
+FROM (SELECT CAST(o.ordered_at AS date) AS order_day,
+             sum(oi.quantity * oi.sale_price) AS revenue_sum
+      FROM orders AS o
+      JOIN order_items AS oi ON oi.order_id = o.order_id
+      WHERE o.ordered_at >= '2026-11-01' AND o.ordered_at < '2026-12-01'
+        AND o.status <> 'скасоване'
+      GROUP BY CAST(o.ordered_at AS date)) AS d
+ORDER BY d.order_day;
 ```
 
 | Рядок | Значення | Дні, що ввійшли в рамку |
 |---|---|---|
-| ... | ... | ... |
+| 2 листопада | 1530.00 | лише 2 листопада (раніших днів немає) |
+| 15 листопада | 840.00 | 2 і 15 листопада |
+| 20 листопада | 600.00 | 2, 15 і 20 листопада |
+| 28 листопада | 280.00 | 15, 20 і 28 листопада |
 
-Чому це не «середнє за три календарні дні»: ...
+Чому це не «середнє за три календарні дні»: рамка `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` рахує рядки результату, а не календарні дні. Дні без замовлень (наприклад, 3-14 листопада) у результаті не мають рядків, тому для 28 листопада в рамку входять 15 і 20 листопада, хоча між 15 і 28 листопада 13 календарних днів. На початку періоду рамка коротша, ніж три рядки.
 
 ### Вікно проти групування
 
-Скільки рядків повертає запит із вікном і скільки - той самий розріз через GROUP BY; що видно лише у варіанті з вікном: ...
+Запит 2 із вікном повертає 4 рядки: по одному на день, і в кожному поряд зі значенням дня видно накопичену суму 1530, 1680, 1800, 2370. Той самий розріз через звичайний `GROUP BY` повертає теж 4 рядки (суми за день), але нічого про накопичення в них немає. Якщо ж згорнути все до одного підсумку (`GROUP BY` без розрізу), буде один рядок 2370. Лише варіант із вікном лишає кожен день окремим рядком і водночас показує значення, що залежить від інших рядків.
 
 ## 3. Дослід з індексом
 
