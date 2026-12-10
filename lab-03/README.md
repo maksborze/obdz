@@ -191,15 +191,38 @@ erDiagram
 
 ## 6. Міграція зірки
 
-Файли: [migrations/004_....up.sql](migrations/004_....up.sql), [migrations/004_....down.sql](migrations/004_....down.sql)
+Файли: [migrations/005_create_star_schema.up.sql](migrations/005_create_star_schema.up.sql), [migrations/005_create_star_schema.down.sql](migrations/005_create_star_schema.down.sql)
 
 Результат скрипта перевірки схеми для таблиць сховища:
 
 ```text
-вставити рядки результату для dim_... , dim_dates і fact_...
+<"dim_dates"  "стовпець"  "date_key"  "date NOT NULL"
+"dim_dates"  "стовпець"  "year_number"  "integer NOT NULL"
+"dim_dates"  "стовпець"  "month_number"  "integer NOT NULL"
+"dim_dates"  "стовпець"  "month_label"  "text NOT NULL"
+"dim_dates"  "стовпець"  "day_of_week"  "integer NOT NULL"
+"dim_dates"  "стовпець"  "is_weekend"  "boolean NOT NULL"
+"dim_dates"  "PRIMARY KEY"  "dim_dates_pkey"  "PRIMARY KEY (date_key)"
+"dim_products"  "стовпець"  "product_key"  "integer NOT NULL GENERATED AS IDENTITY"
+"dim_products"  "стовпець"  "article"  "text NOT NULL"
+"dim_products"  "стовпець"  "product_name"  "text NOT NULL"
+"dim_products"  "стовпець"  "brand_name"  "text NOT NULL"
+"dim_products"  "стовпець"  "category_name"  "text NOT NULL"
+"dim_products"  "PRIMARY KEY"  "dim_products_pkey"  "PRIMARY KEY (product_key)"
+"dim_products"  "UNIQUE"  "dim_products_article_key"  "UNIQUE (article)"
+"fact_order_items"  "стовпець"  "order_id"  "integer NOT NULL"
+"fact_order_items"  "стовпець"  "product_id"  "integer NOT NULL"
+"fact_order_items"  "стовпець"  "product_key"  "integer NOT NULL"
+"fact_order_items"  "стовпець"  "date_key"  "date NOT NULL"
+"fact_order_items"  "стовпець"  "order_status"  "text NOT NULL"
+"fact_order_items"  "стовпець"  "quantity"  "integer NOT NULL"
+"fact_order_items"  "стовпець"  "line_revenue"  "numeric NOT NULL"
+"fact_order_items"  "PRIMARY KEY"  "fact_order_items_pkey"  "PRIMARY KEY (order_id, product_id)"
+"fact_order_items"  "FOREIGN KEY"  "fact_order_items_date_key_fkey"  "FOREIGN KEY (date_key) REFERENCES dim_dates(date_key) ON DELETE RESTRICT"
+"fact_order_items"  "FOREIGN KEY"  "fact_order_items_product_key_fkey"  "FOREIGN KEY (product_key) REFERENCES dim_products(product_key) ON DELETE RESTRICT">
 ```
 
-Цикл up - down - up: після up ... , після down ... , після повторного up ...
+Цикл up - down - up: після up у результаті скрипта перевірки є три нові таблиці `dim_products`, `dim_dates` і `fact_order_items` з ключами (`product_key` і UNIQUE на `article`; `date_key`; складений ключ `(order_id, product_id)` та два зовнішні ключі); після down цих таблиць немає; після повторного up вони знову на місці з тими самими ключами. Робочі таблиці цикл не зачіпає.
 
 ## 7. Завантаження
 
