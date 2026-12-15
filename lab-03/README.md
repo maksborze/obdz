@@ -270,7 +270,7 @@ erDiagram
 | стовпчикова діаграма | виручка в розрізі товарів, разом із товарами без продажів | 9 рядків: від MTN-001 до LOP-001 |
 | часовий ряд | виручка день за днем | 7 рядків: від 2026-10-12 (1020) до 2026-11-28 (570); сума 6620 |
 
-![Дашборд](dashboard.png)
+![Дашборд](dashboard.png.png)
 
 Файли CSV: [revenue-by-month.csv](revenue-by-month.csv), [revenue-by-product.csv](revenue-by-product.csv), [revenue-by-day.csv](revenue-by-day.csv).
 
