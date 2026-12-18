@@ -104,9 +104,9 @@ SELECT * FROM order_items WHERE product_id = 10042;
 
 | Показник | До індексу | Після індексу |
 |---|---|---|
-| рядок плану | `Seq Scan on order_items` | `Seq Scan on order_items  (cost=0.00..1887.00 rows=50 width=21) (actual time=0.019..4.014 rows=50.00 loops=1)` |
-| рядків таблиці перевірено | `Rows Removed by Filter: <99950>` | `<число або: рядків не відкидалось>` |
-| `Execution Time`, мс (типове з трьох запусків) | <4.032> | <4.032> |
+| рядок плану | `Seq Scan on order_items  (cost=0.00..1887.00 rows=50 width=21) (actual time=0.019..4.014 rows=50.00 loops=1)` | `Bitmap Heap Scan on order_items  (cost=4.68..160.53 rows=50 width=21) (actual time=0.027..0.075 rows=50.00 loops=1)`; нижче `Bitmap Index Scan on order_items_product_id_idx` |
+| рядків таблиці перевірено | `Rows Removed by Filter: 99950` | рядків не відкидалось |
+| `Execution Time`, мс (типове з трьох запусків) | 4.032 | 0.090 |
 
 Міграція індексу: [migrations/004_add_order_items_product_id_index.up.sql](migrations/004_add_order_items_product_id_index.up.sql), [migrations/004_add_order_items_product_id_index.down.sql](migrations/004_add_order_items_product_id_index.down.sql). Цикл up - down - up: після `down` у плані лишається `Seq Scan`, назва індексу зникла; після повторного `up` назва індексу `order_items_product_id_idx` знову в плані. Міграцію також виконано в робочій базі `dbsa`.
 
@@ -123,10 +123,10 @@ SELECT * FROM order_items WHERE product_id = 10042;
 
 Файл: [workload-queries.sql](workload-queries.sql)
 
-| Запит | План | `Execution Time`, 0.090 ms |
+| Запит | План | `Execution Time`, мс |
 |---|---|---|
-| пошук за зовнішнім ключем (крок 3) | `Bitmap Heap Scan on order_items  (cost=4.68..160.53 rows=50 width=21) (actual time=0.027..0.075 rows=50.00 loops=1)` 0.1 |
-| аналітичний звіт за днями і розрізом | `Seq Scan on order_items oi  (cost=0.00..1637.00 rows=100000 width=17) (actual time=0.003..3.806 rows=100000.00 loops=1), ->  Hash Join  (cost=3291.57..5967.52 rows=100000 width=45) (actual time=12.381..57.875 rows=100000.00 loops=1), GroupAggregate  (cost=17348.84..20598.84 rows=100000 width=76) (actual time=78.569..101.425 rows=348.00 loops=1), GroupAggregate  (cost=17348.84..20598.84 rows=100000 width=76) (actual time=78.569..101.425 rows=348.00 loops=1)` | <Execution Time: 102.147 ms> |
+| пошук за зовнішнім ключем (крок 3) | `Bitmap Heap Scan on order_items  (cost=4.68..160.53 rows=50 width=21) (actual time=0.027..0.075 rows=50.00 loops=1)` | 0.090 |
+| аналітичний звіт за днями і розрізом | `Seq Scan on order_items oi  (cost=0.00..1637.00 rows=100000 width=17) (actual time=0.003..3.806 rows=100000.00 loops=1)`; `Hash Join  (cost=3291.57..5967.52 rows=100000 width=45) (actual time=12.381..57.875 rows=100000.00 loops=1)`; `GroupAggregate  (cost=17348.84..20598.84 rows=100000 width=76) (actual time=78.569..101.425 rows=348.00 loops=1)` | 102.147 |
 
 Чому індекс прискорив один запит і не прискорив другий: перший запит шукає 50 позицій одного товару зі ста тисяч, і індекс дозволяє перейти одразу до потрібних рядків. Другий запит читає кожну позицію замовлення, бо кожна входить у якусь групу «день і категорія»: потрібні всі сто тисяч рядків, а не окремі. Для такого читання послідовний прохід по таблиці дешевший за обхід індексу, тому планувальник його й обирає, а час визначає обсяг даних і обчислення (з'єднання, групування, сортування), а не пошук.
 
